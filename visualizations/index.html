@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>深度学习可视化实验</title>
+<meta name="claude:search" content="中文的深度学习交互式教程，分梯度下降、过拟合、反向传播、注意力四章，共十四个可以动手的实验。读者拖动滑块、小球、数据点和箭头，看损失地形、拟合曲线、计算图、神经网络分类和 Transformer 注意力怎样变化。蓝墨水配坐标纸的样式，红色表示梯度和误差。也可以叫机器学习入门可视化、神经网络 playground、explorable explanation。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@900&family=STIX+Two+Text:ital@0;1&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav aria-label="章节"><div>
+  <a href="#gradient">梯度下降</a><a href="#overfit">过拟合</a><a href="#backprop">反向传播</a><a href="#attention">注意力</a>
+</div></nav>
+
+<!-- ============================ 第一章：梯度下降 ============================ -->
+<main id="ch-gradient">
+<section class="lab hero">
+  <header>
+    <h1>梯度下降：<wbr>沿着坡<wbr>往下走</h1>
+    <p>模型有多差，用一个数来衡量，叫<b>损失</b>。训练就是反复调整参数 <i>w</i>，让损失变小。每一步只需要知道脚下的坡有多陡、朝哪边斜，这个坡度就是<b>梯度</b>。</p>
+    <p class="f">新 <i>w</i> = 旧 <i>w</i> − <i>η</i> × 梯度</p>
+  </header>
+  <div class="sheet">
+    <svg id="g1" class="tall" role="img" aria-label="损失曲线和沿曲线下降的小球，小球可以拖动"></svg>
+    <p class="read" id="g1-read" aria-live="off"></p>
+  </div>
+  <div class="ctl">
+    <fieldset class="seg"><legend>损失曲线的形状</legend>
+      <label><input type="radio" name="g1f" id="g1f-a" value="bowl" checked><span>一个谷</span></label>
+      <label><input type="radio" name="g1f" id="g1f-b" value="double"><span>两个谷</span></label>
+      <label><input type="radio" name="g1f" id="g1f-c" value="flat"><span>有平原</span></label>
+    </fieldset>
+    <label class="sl">学习率 <i>η</i><output id="g1-lr-o"></output><input type="range" id="g1-lr" min="-2" max="0.5" step="0.02" value="-0.5"></label>
+    <div class="btns"><button id="g1-step" class="main">走一步</button><button id="g1-play">播放</button><button id="g1-reset">重来</button></div>
+    <p class="hint">可以直接拖动小球换起点。</p>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="g1:small">学习率调得很小</button>方向没错，但 30 步以后还离谷底很远。</p>
+    <p><button data-try="g1:big">学习率调得太大</button>每一步都跨过谷底，落到对面更高的地方，越跳越远。这叫发散。</p>
+    <p><button data-try="g1:local">从右边出发，面对两个谷</button>它停在右边的浅谷里。那里坡度是 0，它不知道左边还有更深的谷。</p>
+    <p><button data-try="g1:flat">从平原上出发</button>坡度几乎是 0，所以几乎走不动。第三章的“梯度消失”就是这种情况。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>两个参数时，<wbr>地形就成了<wbr>一张等深线图</h2>
+    <p>颜色越深，损失越低。真实模型有几百万个参数，画不出来，但走法和这里完全一样。普通的梯度下降（SGD）只看脚下。<b>动量</b>会保留一部分之前的速度，像有惯性的球。<b>Adam</b> 还会给每个方向单独调整步长。</p>
+  </header>
+  <div class="sheet">
+    <div class="stack tall"><canvas id="g2-c"></canvas><svg id="g2" role="img" aria-label="二维损失地形和三种优化器的路线，点击可以换起点"></svg></div>
+    <svg id="g2-l" class="strip" role="img" aria-label="三种优化器的损失随步数变化"></svg>
+  </div>
+  <div class="ctl">
+    <fieldset class="seg"><legend>地形</legend>
+      <label><input type="radio" name="g2f" id="g2f-a" value="valley" checked><span>狭长山谷</span></label>
+      <label><input type="radio" name="g2f" id="g2f-b" value="saddle"><span>鞍点</span></label>
+      <label><input type="radio" name="g2f" id="g2f-c" value="pits"><span>四个坑</span></label>
+    </fieldset>
+    <label class="sl">学习率 <i>η</i><output id="g2-lr-o"></output><input type="range" id="g2-lr" min="-2" max="0" step="0.02" value="-0.12"></label>
+    <label class="sl">动量系数 <i>β</i><output id="g2-b-o"></output><input type="range" id="g2-b" min="0" max="0.98" step="0.02" value="0.5"></label>
+    <label class="sl">走到第几步<output id="g2-t-o"></output><input type="range" id="g2-t" min="0" max="120" step="1" value="30"></label>
+    <div class="btns"><button id="g2-play" class="main">播放</button>
+      <label class="tick"><input type="checkbox" id="g2-sgd" checked><span class="k sgd"></span>SGD</label>
+      <label class="tick"><input type="checkbox" id="g2-mom" checked><span class="k mom"></span>动量</label>
+      <label class="tick"><input type="checkbox" id="g2-adam" checked><span class="k adam"></span>Adam</label></div>
+    <p class="hint">点地图上任意一处，换一个起点。</p>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="g2:zig">在狭长山谷里只看 SGD</button>它在两壁之间来回弹，真正该走的长方向却走得很慢。</p>
+    <p><button data-try="g2:mom">加上动量</button>左右的摆动互相抵消，沿谷底的速度逐渐积累，到谷底快得多。这里 β 用 0.5，实际训练里常用 0.9。</p>
+    <p><button data-try="g2:saddle">从鞍点旁边出发</button>SGD 在接近平坦的地方停留很久，Adam 会放大微小的梯度，更早离开。</p>
+    <p><button data-try="g2:pits">在四个坑的地形里换起点</button>最后落进哪个坑，由起点和走法一起决定。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>这张地形图<wbr>是数据<wbr>画出来的</h2>
+    <p>数据图里用直线 <i>y</i> = <i>wx</i> + <i>b</i> 拟合数据，红线是每个点的误差。地形图上每个位置对应一组 (<i>w</i>, <i>b</i>)，颜色越深，这条直线的平均平方误差越小。在地形图上走一步，数据图里的直线就动一下。</p>
+  </header>
+  <div class="sheet two">
+    <svg id="g3-d" class="mid" role="img" aria-label="数据点和当前直线"></svg>
+    <div class="stack mid"><canvas id="g3-c"></canvas><svg id="g3" role="img" aria-label="参数 w 和 b 的损失地形，当前点可以拖动"></svg></div>
+    <p class="read" id="g3-read"></p>
+  </div>
+  <div class="ctl">
+    <label class="sl">每步看几个点（批大小）<output id="g3-n-o"></output><input type="range" id="g3-n" min="1" max="24" step="1" value="4"></label>
+    <label class="sl">学习率 <i>η</i><output id="g3-lr-o"></output><input type="range" id="g3-lr" min="0.02" max="0.6" step="0.01" value="0.12"></label>
+    <div class="btns"><button id="g3-step" class="main">走一步</button><button id="g3-play">播放</button><button id="g3-reset">重来</button></div>
+    <p class="hint">拖动地形图上的圆点，看直线怎样跟着变。黄色的点是这一步用到的数据，红箭头是它们给出的方向，粗箭头是全部数据给出的方向。</p>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="g3:full">每步看全部 24 个点</button>路线平滑，两个箭头重合，但每一步都要算完所有数据。</p>
+    <p><button data-try="g3:one">每步只看 1 个点</button>方向经常偏，大体仍在往下走，到谷底附近会一直晃动。</p>
+    <p><button data-try="g3:anneal">晃动时把学习率调小</button>晃动的幅度跟着变小。这就是训练后期要降低学习率的原因。</p>
+  </div>
+</section>
+
+<section class="end">
+  <div>
+    <h2>写成 Python <wbr>就是这几行</h2>
+<pre><code id="code-gd">import numpy as np
+
+rng = np.random.default_rng(0)
+x = rng.uniform(-2, 2, 24)                  # 数据
+y = 1.2 * x + 0.5 + rng.normal(0, 0.4, 24)
+
+w, b, lr = -1.0, -1.5, 0.12
+for step in range(100):
+    i = rng.choice(24, 4, replace=False)    # 随机取 4 个点
+    err = w * x[i] + b - y[i]               # 预测 − 真实
+    w -= lr * 2 * np.mean(err * x[i])       # 损失对 w 的梯度
+    b -= lr * 2 * np.mean(err)              # 损失对 b 的梯度
+print(w, b)                                 # 接近 1.2 和 0.5</code></pre>
+  </div>
+  <div><h2>检验一下</h2><div id="quiz-g"></div></div>
+  <a class="next" href="#overfit">下一章：过拟合<span>损失降到最低，模型就一定好吗？</span></a>
+</section>
+</main>
+
+<!-- ============================ 第二章：过拟合 ============================ -->
+<main id="ch-overfit" hidden>
+<section class="lab hero">
+  <header>
+    <h1>过拟合：<wbr>把噪声也<wbr>背下来了</h1>
+    <p>模型用<b>训练数据</b>来学，但我们关心的是它在<b>没见过的数据</b>上准不准，所以要留一份验证数据来检查。曲线越灵活，越能贴住每个训练点，也越容易把随机的误差当成规律。</p>
+  </header>
+  <div class="sheet two wide-left">
+    <svg id="o1" class="tall" role="img" aria-label="数据点和多项式拟合曲线，训练点可以上下拖动"></svg>
+    <svg id="o1-e" class="tall" role="img" aria-label="训练误差和验证误差随多项式次数变化"></svg>
+    <p class="read" id="o1-read"></p>
+  </div>
+  <div class="ctl">
+    <label class="sl">多项式次数（灵活程度）<output id="o1-d-o"></output><input type="range" id="o1-d" min="0" max="12" step="1" value="11"></label>
+    <label class="sl">训练点个数<output id="o1-n-o"></output><input type="range" id="o1-n" min="6" max="80" step="1" value="14"></label>
+    <label class="sl">噪声大小<output id="o1-s-o"></output><input type="range" id="o1-s" min="0" max="0.6" step="0.02" value="0.24"></label>
+    <label class="sl">正则化强度 <i>λ</i><output id="o1-l-o"></output><input type="range" id="o1-l" min="-6" max="1" step="0.1" value="-6"></label>
+    <div class="btns"><button id="o1-new" class="main">换一批数据</button>
+      <label class="tick"><input type="checkbox" id="o1-true" checked><span class="k truth"></span>真实规律</label>
+      <label class="tick"><input type="checkbox" id="o1-val"><span class="k val"></span>验证点</label></div>
+    <p class="hint">训练点可以上下拖动。点误差曲线图也能选择次数。</p>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="o1:under">只用直线（1 次）</button>训练误差和验证误差都高。模型太简单，学不到规律，叫欠拟合。</p>
+    <p><button data-try="o1:good">用 5 次曲线</button>验证误差降到最低，接近噪声本身的大小。</p>
+    <p><button data-try="o1:over">用 11 次曲线</button>训练误差很小，验证误差却反弹。点与点之间的曲线开始乱甩。</p>
+    <p><button data-try="o1:data">还是 11 次，但给 80 个点</button>数据足够多，曲线没有空隙可以乱甩，过拟合基本消失。</p>
+    <p><button data-try="o1:ridge">还是 14 个点，加上正则化</button>正则化惩罚过大的系数。曲线被压平，次数不变也能拟合得不错。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>换一批数据，<wbr>模型会变多少？</h2>
+    <p>从同一个规律里抽 40 批数据，每批各拟合一次，得到 40 条细线。细线的<b>平均</b>离真实规律有多远，叫<b>偏差</b>。细线彼此<b>散得多开</b>，叫<b>方差</b>。简单模型偏差大，复杂模型方差大，好的模型在中间。</p>
+  </header>
+  <div class="sheet two wide-left">
+    <svg id="o2" class="tall" role="img" aria-label="40 次拟合得到的曲线"></svg>
+    <svg id="o2-b" class="tall" role="img" aria-label="各个次数的偏差平方和方差"></svg>
+    <p class="read" id="o2-read"></p>
+  </div>
+  <div class="ctl">
+    <label class="sl">多项式次数<output id="o2-d-o"></output><input type="range" id="o2-d" min="0" max="12" step="1" value="1"></label>
+    <label class="sl">每批数据的点数<output id="o2-n-o"></output><input type="range" id="o2-n" min="14" max="80" step="1" value="16"></label>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="o2:low">1 次</button>40 条线几乎一样，但一样地不准。</p>
+    <p><button data-try="o2:mid">5 次</button>细线集中在真实规律附近，总误差最小。</p>
+    <p><button data-try="o2:high">12 次</button>平均起来是对的，但单独哪一条都不可靠。而实际训练时你只有一条。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>神经网络练太久，<wbr>也会过拟合</h2>
+    <p>这是一个真的小神经网络，在你的浏览器里用 12 个点训练。拖动进度条可以回到训练中的任何时刻。验证误差先降后升，在最低点停下来，就是<b>早停</b>。</p>
+  </header>
+  <div class="sheet two wide-left">
+    <svg id="o3" class="tall" role="img" aria-label="神经网络在当前训练步数的拟合曲线"></svg>
+    <svg id="o3-e" class="tall" role="img" aria-label="训练误差和验证误差随训练步数变化"></svg>
+    <p class="read" id="o3-read"></p>
+  </div>
+  <div class="ctl">
+    <label class="sl">训练到第几步<output id="o3-t-o"></output><input type="range" id="o3-t" min="0" max="120" step="1" value="120"></label>
+    <div class="btns"><button id="o3-play" class="main">从头播放</button><button id="o3-best">跳到最佳停止点</button></div>
+    <fieldset class="seg"><legend>隐藏层神经元</legend>
+      <label><input type="radio" name="o3h" id="o3h-a" value="3"><span>3 个</span></label>
+      <label><input type="radio" name="o3h" id="o3h-b" value="12"><span>12 个</span></label>
+      <label><input type="radio" name="o3h" id="o3h-c" value="50" checked><span>50 个</span></label>
+    </fieldset>
+    <fieldset class="seg"><legend>权重衰减（神经网络里的正则化）</legend>
+      <label><input type="radio" name="o3w" id="o3w-a" value="0" checked><span>不用</span></label>
+      <label><input type="radio" name="o3w" id="o3w-b" value="0.03"><span>弱</span></label>
+      <label><input type="radio" name="o3w" id="o3w-c" value="0.15"><span>强</span></label>
+    </fieldset>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="o3:best">停在验证误差最低的时候</button>曲线平滑，接近真实规律。</p>
+    <p><button data-try="o3:end">一直训练到最后</button>训练误差还在降，曲线却开始为了迁就个别点而扭曲。</p>
+    <p><button data-try="o3:decay">打开权重衰减，再训练到最后</button>验证误差不再明显反弹，不用那么在意何时停。</p>
+  </div>
+</section>
+
+<section class="end">
+  <div>
+    <h2>写成 Python <wbr>就是这几行</h2>
+<pre><code id="code-of">import numpy as np
+
+rng = np.random.default_rng(0)
+def sample(n):
+    x = rng.uniform(-1, 1, n)
+    y = 0.8 * np.sin(4 * x + 0.5) + 0.3 * x
+    return x, y + rng.normal(0, 0.24, n)    # 规律 + 噪声
+
+def rmse(c, x, y):
+    return np.sqrt(np.mean((np.polyval(c, x) - y) ** 2))
+
+x_train, y_train = sample(14)
+x_val, y_val = sample(200)                  # 训练时不许偷看
+
+for degree in (1, 5, 11):
+    c = np.polyfit(x_train, y_train, degree)
+    print(degree, rmse(c, x_train, y_train), rmse(c, x_val, y_val))</code></pre>
+  </div>
+  <div><h2>检验一下</h2><div id="quiz-o"></div></div>
+  <a class="next" href="#backprop">下一章：反向传播<span>网络有成千上万个参数，每个参数的梯度从哪里来？</span></a>
+</section>
+</main>
+
+<!-- ============================ 第三章：反向传播 ============================ -->
+<main id="ch-backprop" hidden>
+<section class="lab hero">
+  <header>
+    <h1>反向传播：<wbr>把误差<wbr>一层层传回去</h1>
+    <p>先从左往右算出预测和损失，这是<b class="fw">前向</b>，用蓝色表示。再从右往左问同一个问题：这个数变大一点点，损失会变多少？这是<b class="bw">反向</b>，用红色表示。每退一步，只要乘上这一步自己的变化率，这就是链式法则。</p>
+  </header>
+  <div class="sheet">
+    <svg id="b1" class="graph" role="img" aria-label="单个神经元的计算图，逐步显示数值和梯度"></svg>
+    <div class="say" id="b1-say" aria-live="polite"></div>
+  </div>
+  <div class="ctl">
+    <div class="btns"><button id="b1-prev">上一步</button><button id="b1-next" class="main">下一步</button><button id="b1-play">播放</button></div>
+    <label class="sl">输入 <i>x</i><output id="b1-x-o"></output><input type="range" id="b1-x" min="-3" max="3" step="0.1" value="2"></label>
+    <label class="sl">权重 <i>w</i><output id="b1-w-o"></output><input type="range" id="b1-w" min="-3" max="3" step="0.01" value="0.6"></label>
+    <label class="sl">偏置 <i>b</i><output id="b1-b-o"></output><input type="range" id="b1-b" min="-3" max="3" step="0.01" value="-0.5"></label>
+    <label class="sl">目标 <i>y</i><output id="b1-y-o"></output><input type="range" id="b1-y" min="0" max="1" step="0.05" value="0"></label>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="b1:zero">让输入 x 等于 0</button><i>w</i> 的梯度变成 0。这次输入没有用到 <i>w</i>，它不用负责。</p>
+    <p><button data-try="b1:sat">让 z 变得很大</button>σ 在那里几乎是平的，变化率接近 0，传到左边的梯度也就所剩无几，哪怕预测错得离谱。</p>
+    <p><button data-try="b1:learn">连续更新 20 次</button>每次都做一遍前向、反向、更新，损失一点点变小。训练就是重复这件事。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>网络变深后，<wbr>把所有路径<wbr>加起来</h2>
+    <p>改变一个权重，影响会沿着它后面的每一条路传到损失。每条路上把变化率连乘，再把各条路相加，就是它的梯度。点任意一条连线，看它的梯度怎么算出来。</p>
+  </header>
+  <div class="sheet">
+    <svg id="b2" class="graph" role="img" aria-label="2-3-2-1 神经网络，点击连线查看梯度路径"></svg>
+    <div class="say" id="b2-say" aria-live="polite"></div>
+  </div>
+  <div class="ctl">
+    <fieldset class="seg"><legend>连线的粗细表示</legend>
+      <label><input type="radio" name="b2m" id="b2m-a" value="w"><span>权重大小</span></label>
+      <label><input type="radio" name="b2m" id="b2m-b" value="g" checked><span>梯度大小</span></label>
+    </fieldset>
+    <label class="sl">输入 <i>x</i>₁<output id="b2-x1-o"></output><input type="range" id="b2-x1" min="-2" max="2" step="0.1" value="1"></label>
+    <label class="sl">输入 <i>x</i>₂<output id="b2-x2-o"></output><input type="range" id="b2-x2" min="-2" max="2" step="0.1" value="-0.6"></label>
+    <label class="sl">目标 <i>y</i><output id="b2-y-o"></output><input type="range" id="b2-y" min="-2" max="2" step="0.1" value="1"></label>
+    <div class="btns"><button id="b2-upd" class="main">更新一步</button><button id="b2-new">换一组权重</button></div>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="b2:first">选第一层的一个权重</button>它有两条路通向损失，所以是两个乘积相加。</p>
+    <p><button data-try="b2:last">选最后一层的一个权重</button>只有一条路，一步就到。</p>
+    <p><button data-try="b2:hit">把目标调到和预测一样</button>误差是 0，所有梯度也都是 0，没有什么可改的。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>合在一起：<wbr>训练一个<wbr>真的网络</h2>
+    <p>任务是把蓝点和橙点分开。大图的底色是网络对每个位置的判断，每个小方块是一个神经元学到的图案。前面的层学到简单的分界，后面的层把它们拼成复杂的形状。</p>
+  </header>
+  <div class="sheet two wide-left">
+    <div><div class="stack square"><canvas id="b3-c"></canvas><svg id="b3" role="img" aria-label="数据点和网络的分类边界"></svg></div></div>
+    <div><div class="stack net"><svg id="b3-e" aria-hidden="true"></svg><div id="b3-n"></div></div>
+    <svg id="b3-l" class="strip" role="img" aria-label="训练误差曲线"></svg></div>
+    <p class="read" id="b3-read"></p>
+  </div>
+  <div class="ctl">
+    <div class="btns"><button id="b3-play" class="main">训练</button><button id="b3-reset">重新初始化</button></div>
+    <fieldset class="seg"><legend>数据</legend>
+      <label><input type="radio" name="b3d" id="b3d-a" value="ring" checked><span>圆环</span></label>
+      <label><input type="radio" name="b3d" id="b3d-b" value="xor"><span>四角</span></label>
+      <label><input type="radio" name="b3d" id="b3d-c" value="moon"><span>月牙</span></label>
+      <label><input type="radio" name="b3d" id="b3d-d" value="spiral"><span>螺旋</span></label>
+    </fieldset>
+    <label class="sl">隐藏层数<output id="b3-h-o"></output><input type="range" id="b3-h" min="0" max="3" step="1" value="2"></label>
+    <label class="sl">每层神经元<output id="b3-k-o"></output><input type="range" id="b3-k" min="1" max="8" step="1" value="5"></label>
+    <label class="sl">学习率<output id="b3-lr-o"></output><input type="range" id="b3-lr" min="-3" max="-0.5" step="0.1" value="-1.7"></label>
+    <fieldset class="seg"><legend>激活函数</legend>
+      <label><input type="radio" name="b3a" id="b3a-a" value="tanh" checked><span>tanh</span></label>
+      <label><input type="radio" name="b3a" id="b3a-b" value="relu"><span>ReLU</span></label>
+      <label><input type="radio" name="b3a" id="b3a-c" value="lin"><span>不用</span></label>
+    </fieldset>
+    <p class="hint">点一个小方块，在大图里看这个神经元。再点一次返回。</p>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="b3:none">圆环数据，去掉隐藏层</button>只能画一条直线，怎么训练都分不开。</p>
+    <p><button data-try="b3:lin">有隐藏层，但不用激活函数</button>层数再多，合起来仍是一条直线。非线性激活必不可少。</p>
+    <p><button data-try="b3:two">1 层，只有 3 个神经元</button>三条直线刚好能围成一个三角形，把圆心圈出来。</p>
+    <p><button data-try="b3:spiral">用 3 层 × 8 个挑战螺旋</button>判断区域先是粗略的几大块，再一点点卷起来。练完后把每层减到 3 个，多初始化几次：成绩时好时坏，要看起点的运气。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>层数太多，<wbr>梯度会在<wbr>半路消失</h2>
+    <p>反向传播每退一层就乘一次变化率。一直乘小于 1 的数，传到最前面的层就几乎什么都不剩，这些层也就学不到东西。一直乘大于 1 的数则会爆炸。纵轴每一格差 10 倍或更多。</p>
+  </header>
+  <div class="sheet">
+    <svg id="b4" class="mid" role="img" aria-label="每一层的梯度大小，对数坐标"></svg>
+    <p class="read" id="b4-read"></p>
+  </div>
+  <div class="ctl">
+    <label class="sl">网络层数<output id="b4-n-o"></output><input type="range" id="b4-n" min="3" max="40" step="1" value="20"></label>
+    <fieldset class="seg"><legend>激活函数</legend>
+      <label><input type="radio" name="b4a" id="b4a-a" value="sigmoid" checked><span>sigmoid</span></label>
+      <label><input type="radio" name="b4a" id="b4a-b" value="tanh"><span>tanh</span></label>
+      <label><input type="radio" name="b4a" id="b4a-c" value="relu"><span>ReLU</span></label>
+    </fieldset>
+    <label class="sl">初始权重的大小<output id="b4-g-o"></output><input type="range" id="b4-g" min="0.4" max="2" step="0.05" value="1"></label>
+    <div class="btns"><label class="tick"><input type="checkbox" id="b4-res"><span>加残差连接</span></label></div>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="b4:sig">20 层 sigmoid</button>σ 的变化率最大只有 0.25，每退一层至少缩小到几分之一。</p>
+    <p><button data-try="b4:relu">换成 ReLU，权重大小合适</button>ReLU 在正数一侧的变化率是 1，梯度能基本保持到第 1 层。</p>
+    <p><button data-try="b4:boom">ReLU，但初始权重大 60%</button>每层都放大一点，连乘之后梯度爆炸。</p>
+    <p><button data-try="b4:res">sigmoid 加残差连接</button>残差给梯度留了一条直通的路，不用次次相乘。ResNet 和 Transformer 都靠它堆到很深。</p>
+  </div>
+</section>
+
+<section class="end">
+  <div>
+    <h2>写成 Python <wbr>就是这几行</h2>
+<pre><code id="code-bp">import numpy as np
+
+sigmoid = lambda z: 1 / (1 + np.exp(-z))
+x, y = 2.0, 0.0
+w, b, lr = 0.6, -0.5, 0.5
+
+for step in range(20):
+    z = w * x + b                # 前向：从左往右
+    a = sigmoid(z)
+    L = (a - y) ** 2
+
+    dL_da = 2 * (a - y)          # 反向：从右往左，一路相乘
+    dL_dz = dL_da * a * (1 - a)
+    dL_dw = dL_dz * x
+    dL_db = dL_dz * 1
+
+    w -= lr * dL_dw              # 更新：沿着梯度的反方向
+    b -= lr * dL_db
+print(L)                         # 比第一步的 0.446 小得多</code></pre>
+  </div>
+  <div><h2>检验一下</h2><div id="quiz-b"></div></div>
+  <a class="next" href="#attention">下一章：注意力<span>一句话里，每个词怎样知道该看哪些词？</span></a>
+</section>
+</main>
+
+<!-- ============================ 第四章：注意力 ============================ -->
+<main id="ch-attention" hidden>
+<section class="lab hero">
+  <header>
+    <h1>注意力：<wbr>越相关，<wbr>取得越多</h1>
+    <p>假设你说不出水果的名字，只能描述口味，想估个价。每种水果有一个标签（<b>Key</b>）和一个价格（<b>Value</b>），你的描述是 <b>Query</b>。用描述和每个标签比对，越像的水果，它的价格占的比重越大。注意力机制就是这样一次“模糊查询”。</p>
+  </header>
+  <div class="sheet two">
+    <svg id="a1" class="square" role="img" aria-label="口味平面上的查询箭头和五种水果的标签箭头，查询箭头可以拖动"></svg>
+    <div><div id="a1-t" class="rows"></div><p class="read" id="a1-read"></p></div>
+  </div>
+  <div class="ctl">
+    <label class="sl">挑剔程度（1 / 温度）<output id="a1-s-o"></output><input type="range" id="a1-s" min="0" max="8" step="0.1" value="2.5"></label>
+    <p class="hint">拖动黄色圆点，改变你描述的口味。水果和价格是编出来的例子。</p>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="a1:sour">描述“很酸，不甜”</button>柠檬拿走大部分比重，估价就接近柠檬的价格。</p>
+    <p><button data-try="a1:none">把箭头缩到原点</button>描述里没有信息，每种水果的得分都是 0，比重平分，得到的是平均价。</p>
+    <p><button data-try="a1:sharp">把挑剔程度拉到最大</button>几乎只看最像的那一个（这里是橙子），接近普通的查字典。</p>
+    <p><button data-try="a1:soft">把挑剔程度调到 0</button>完全不挑，不管描述什么都是平均价。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>“它”指的是谁？<wbr>两层注意力<wbr>就能答出来</h2>
+    <p>在句子里，每个词同时有自己的 Query、Key 和 Value，都由词向量乘一个矩阵得到。点一个词，看它在关注谁。这里的数字是手工设计的，为了每一格都能看懂。真实模型的数字由训练得到，见最后一个实验。</p>
+  </header>
+  <div class="sheet">
+    <div class="sent"><svg id="a2-arc" aria-hidden="true"></svg><div id="a2-w" class="words"></div></div>
+    <div class="two">
+      <div><h3 id="a2-mt">注意力矩阵</h3><div id="a2-m" class="mat"></div></div>
+      <div id="a2-calc" class="calc"></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <fieldset class="seg"><legend>句子的结尾</legend>
+      <label><input type="radio" name="a2s" id="a2s-a" value="0" checked><span>它不饿</span></label>
+      <label><input type="radio" name="a2s" id="a2s-b" value="1"><span>它不新鲜</span></label>
+    </fieldset>
+    <fieldset class="seg"><legend>看哪一层、哪个头</legend>
+      <label><input type="radio" name="a2h" id="a2h-a" value="A" checked><span>第 1 层 头甲</span></label>
+      <label><input type="radio" name="a2h" id="a2h-b" value="B"><span>第 1 层 头乙</span></label>
+      <label><input type="radio" name="a2h" id="a2h-c" value="C"><span>第 2 层</span></label>
+    </fieldset>
+    <div class="btns"><label class="tick"><input type="checkbox" id="a2-mask"><span>因果遮罩：不许看后面的词</span></label></div>
+  </div>
+  <div class="tries">
+    <h3>按顺序点</h3>
+    <p><button data-try="a2:l1">第 1 层头甲：“它”先找线索</button>“它”去看描述状态的词，把“饿”说的是动物这条信息带回来。</p>
+    <p><button data-try="a2:l2">第 2 层：“它”带着线索找名词</button>要找的是名词，而且是动物，于是锁定“小猫”。</p>
+    <p><button data-try="a2:fish">把“饿”换成“新鲜”</button>带回来的线索变成食物，同样的矩阵，这次指向“鱼”。</p>
+    <p><button data-try="a2:mask">打开因果遮罩</button>读到“它”的时候后面的词还看不见，拿不到线索，“小猫”和“鱼”各占一半。GPT 这类模型从左往右写，就是这样工作的。</p>
+    <p><button data-try="a2:multi">第 1 层头乙：另一个头在看别的关系</button>“吃”在找谁吃、吃什么。多个头同时看不同的关系，就是<b>多头注意力</b>。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>为什么要除以 √<i>d</i>？</h2>
+    <p>点积是 <i>d</i> 个乘积相加。<i>d</i> 越大，加出来的分数波动越大，大约和 √<i>d</i> 成正比。分数差距一大，softmax 就会几乎全给第一名，其他位置的梯度接近 0，很难再学习。除以 √<i>d</i>，分数的范围就不随 <i>d</i> 变化。</p>
+  </header>
+  <div class="sheet two">
+    <svg id="a3" class="mid" role="img" aria-label="八个随机 Key 的注意力比重"></svg>
+    <svg id="a3-s" class="mid" role="img" aria-label="点积分数的分布"></svg>
+    <p class="read" id="a3-read"></p>
+  </div>
+  <div class="ctl">
+    <label class="sl">向量维度 <i>d</i><output id="a3-d-o"></output><input type="range" id="a3-d" min="0" max="10" step="1" value="8"></label>
+    <div class="btns"><label class="tick"><input type="checkbox" id="a3-on"><span>除以 √<i>d</i></span></label><button id="a3-new">换一组随机向量</button></div>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="a3:raw">d = 1024，不缩放</button>明明是随机向量，没有谁真的更相关，却有一个几乎独占。</p>
+    <p><button data-try="a3:scaled">d = 1024，除以 √d</button>比重回到温和的分布。</p>
+  </div>
+</section>
+
+<section class="lab">
+  <header>
+    <h2>看一个真的 Transformer <wbr>学会注意力</h2>
+    <p>这个迷你模型只有两层注意力，任务是看着一串重复的字，猜下一个字。没有人告诉它该看哪里。拖动训练进度，看两层注意力从杂乱到各司其职。训练完以后，在测试数据上，第 1 层平均把一半的比重放在<b>前一个字</b>上，第 2 层把约 97% 的比重放在<b>上次出现这个字的后一格</b>。大语言模型里也发现了同样的结构，叫归纳头。</p>
+  </header>
+  <div class="sheet">
+    <div id="a4-seq" class="seq"></div>
+    <div class="two">
+      <div><h3>第 1 层在看哪里</h3><canvas id="a4-1" class="heat"></canvas></div>
+      <div><h3>第 2 层在看哪里</h3><canvas id="a4-2" class="heat"></canvas></div>
+    </div>
+    <div class="two">
+      <div><h3>下一个字的概率</h3><div id="a4-p" class="rows slim"></div></div>
+      <div><h3>训练过程：猜错的程度（损失）</h3><svg id="a4-l" class="strip big" role="img" aria-label="训练损失随步数变化"></svg></div>
+    </div>
+    <p class="read" id="a4-read"></p>
+  </div>
+  <div class="ctl">
+    <label class="sl">训练到第几步<output id="a4-t-o"></output><input type="range" id="a4-t" min="0" max="13" step="1" value="13"></label>
+    <div class="field"><label for="a4-in">输入一串字（最多 20 个）</label><input type="text" id="a4-in" value="山水火花木金山水火花木金山水火" autocomplete="off"></div>
+    <div id="a4-k" class="keys" role="group" aria-label="可以用的字"></div>
+    <div class="btns"><button id="a4-go" class="main">让模型接着写一个字</button><button id="a4-play">播放训练过程</button></div>
+    <p class="hint">点上面句子里的字，看那个位置在关注谁、预测什么。</p>
+  </div>
+  <div class="tries">
+    <h3>先猜再点</h3>
+    <p><button data-try="a4:raw">回到第 0 步</button>注意力到处都是，预测等于乱猜。</p>
+    <p><button data-try="a4:mid">停在第 400 步</button>第 2 层的斜线正在成形，损失也在同一段时间快速下降。</p>
+    <p><button data-try="a4:done">训练完成，换一句没见过的</button>它学到的不是某个固定句子，而是“照着上次的规律接下去”。</p>
+    <p><button data-try="a4:norep">给它一串没有重复的字</button>没有规律可循，它只能猜，把握也比刚才低得多。</p>
+  </div>
+</section>
+
+<section class="end">
+  <div>
+    <h2>写成 Python <wbr>就是这几行</h2>
+<pre><code id="code-at">import numpy as np
+
+def softmax(s):
+    e = np.exp(s - s.max(axis=-1, keepdims=True))
+    return e / e.sum(axis=-1, keepdims=True)
+
+def attention(X, Wq, Wk, Wv, causal=False):
+    Q, K, V = X @ Wq, X @ Wk, X @ Wv
+    score = Q @ K.T / np.sqrt(K.shape[1])      # 每个词和每个词比对
+    if causal:                                 # 遮住后面的词
+        score[np.triu_indices(len(X), 1)] = -np.inf
+    A = softmax(score)                         # 每一行加起来是 1
+    return A @ V, A
+
+rng = np.random.default_rng(0)
+X = rng.normal(size=(8, 16))                   # 8 个词，每个 16 维
+Wq, Wk, Wv = rng.normal(size=(3, 16, 4))
+out, A = attention(X, Wq, Wk, Wv, causal=True)
+print(out.shape, A.sum(axis=1))                # (8, 4)，每行都是 1</code></pre>
+  </div>
+  <div><h2>检验一下</h2><div id="quiz-a"></div></div>
+  <a class="next" href="#gradient">回到第一章<span>注意力里的矩阵，也是用梯度下降一步步学出来的。</span></a>
+</section>
+</main>
+
+<div id="tip" hidden></div>
+
+<script src="js/core.js"></script>
+<script src="js/gradient.js"></script>
+<script src="js/overfit.js"></script>
+<script src="js/backprop.js"></script>
+<script src="js/attention.js"></script>
+<script src="js/main.js"></script>
+<!-- 页面更新后，恢复读者调过的控件；在 claude.ai 之外不起作用 -->
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
